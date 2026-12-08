@@ -247,15 +247,10 @@ export default function Sheets({ api, notify, tab, cache, setCache, onMoved }) {
             )}
             <div className="table-wrap sheet-table">
               <table>
-                <thead><tr>{isCand && hCol >= 0 && <th scope="col">Add to</th>}{cols.map(c => <th key={c.i} scope="col">{c.h}{data.edit.includes(c.i) && <span className="edit-dot" title="You can edit this column" aria-label="editable"> ✎</span>}</th>)}{data.del && <th scope="col"><span className="sr-only">Delete</span></th>}</tr></thead>
+                <thead><tr>{cols.map(c => <th key={c.i} scope="col">{c.h}{data.edit.includes(c.i) && <span className="edit-dot" title="You can edit this column" aria-label="editable"> ✎</span>}</th>)}{data.del && <th scope="col"><span className="sr-only">Delete</span></th>}{isCand && hCol >= 0 && <th scope="col" className="c-move">Add to</th>}</tr></thead>
                 <tbody>
                   {rows.slice(0, limit).map(r => (
                     <tr key={r.row}>
-                      {isCand && hCol >= 0 && (
-                        <MoveCell r={r} handle={bare(r.v[hCol])} review={rCol >= 0 ? String(r.v[rCol] || '') : ''}
-                          busy={moving === r.row} confirm={moveAsk && moveAsk.row === r.row ? moveAsk.kind : null}
-                          onAsk={kind => setMoveAsk({ row: r.row, kind })} onCancel={() => setMoveAsk(null)} onGo={kind => move(r, kind)} />
-                      )}
                       {cols.map(c => <Cell key={c.i} sheet={name} header={c.h} value={r.v[c.i]} editable={data.edit.includes(c.i)} onSave={v => save(r, c.i, v)} href={c.h === 'Handle' && profileCol >= 0 ? r.v[profileCol] : undefined} />)}
                       {data.del && (
                         <td className="c-del">
@@ -263,6 +258,11 @@ export default function Sheets({ api, notify, tab, cache, setCache, onMoved }) {
                             ? <span className="confirm"><button className="btn danger small-btn" onClick={() => remove(r)}>Delete</button><button className="link quiet" onClick={() => setConfirmRow(null)}>Keep</button></span>
                             : <button className="link quiet" onClick={() => setConfirmRow(r.row)} aria-label={`Delete row ${r.v[data.key]}`}>Delete</button>}
                         </td>
+                      )}
+                      {isCand && hCol >= 0 && (
+                        <MoveCell r={r} handle={bare(r.v[hCol])} review={rCol >= 0 ? String(r.v[rCol] || '') : ''}
+                          busy={moving === r.row} confirm={moveAsk && moveAsk.row === r.row ? moveAsk.kind : null}
+                          onAsk={kind => setMoveAsk({ row: r.row, kind })} onCancel={() => setMoveAsk(null)} onGo={kind => move(r, kind)} />
                       )}
                     </tr>
                   ))}

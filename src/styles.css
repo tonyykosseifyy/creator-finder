@@ -328,5 +328,10 @@ a.btn { text-decoration: none; }
 
 /* Candidates: Add to Creators / Brands */
 .sheet-table td.c-move { white-space: nowrap; min-width: 170px; }
+/* pinned to the right edge, so it stays in reach while the wide table scrolls */
+.sheet-table th.c-move, .sheet-table td.c-move { position: sticky; right: 0; background: var(--surface); box-shadow: inset 1px 0 var(--line); padding-right: 16px; }
+.sheet-table th.c-move { z-index: 3; }
+.sheet-table td.c-move { z-index: 1; }
+@media (max-width: 900px) { .sheet-table th.c-move, .sheet-table td.c-move { position: static; box-shadow: none; } }
 .c-move .move-q { display: block; white-space: normal; max-width: 240px; margin-bottom: 6px; font-weight: 600; }
 .c-move .move-q .hint { font-weight: 400; }
