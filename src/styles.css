@@ -325,3 +325,8 @@ a.btn { text-decoration: none; }
   .runbar-time { flex-basis: 100%; justify-items: start; text-align: left; padding-left: 24px; }
 }
 .check-line { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink-2); margin-top: 8px; }
+
+/* Candidates: Add to Creators / Brands */
+.sheet-table td.c-move { white-space: nowrap; min-width: 170px; }
+.c-move .move-q { display: block; white-space: normal; max-width: 240px; margin-bottom: 6px; font-weight: 600; }
+.c-move .move-q .hint { font-weight: 400; }

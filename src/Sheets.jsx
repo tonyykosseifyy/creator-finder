@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 const TABS = [
   ['creators', 'Creators', 'Creators you shortlisted: your outreach list. Status, messages, dates and notes are yours to edit, and you can delete anyone you no longer want on the list.',
     ['List date', 'Platform', 'Handle', 'Name', 'Followers', 'Market', 'Hair type', 'Score', 'Matched briefs', 'Contact', 'Status', 'Contacted on', 'Notes']],
-  ['candidates', 'Candidates', 'Everyone the finder found and Gemini studied. You review them on the Instagram and TikTok pages.',
+  ['candidates', 'Candidates', 'Everyone the finder found and Gemini studied. You review them on the Instagram and TikTok pages. Use Add to on any row, even one already marked not a fit, to put the account in Creators or in Brands to scan.',
     ['Found on', 'Platform', 'Handle', 'Name', 'Followers', 'Market guess', 'Hair type', 'UGC fit (1-5)', 'Persona', 'Source', 'Review', 'Reviewed on']],
   ['keywords', 'Keywords', 'The hashtags, search terms, accounts and places the finder searches. Last run, Times run and Creators kept are filled by the finder.', null],
   ['seeds', 'Seeds', 'Creators you already like. Each is checked once; Last checked and Result are filled by the finder.', null],
@@ -26,6 +26,38 @@ const CHOICES = {
 };
 const LONG = /request|message|why picked|bio|persona|summary|notes|reason|evidence|example posts|found through|signals|errors/i;
 const PAGE = 150;
+const bare = h => String(h || '').trim().replace(/^'/, '').replace(/^@/, '').toLowerCase();
+
+// Candidates rows can be sent to Creators (a later approval, also for someone marked not a fit) or to Brands to scan.
+// Uses the same backend calls as the review pages: uiDecide writes the Creators row and the Review column, uiAddBrands adds the brand.
+function MoveCell({ r, handle, review, busy, confirm, onAsk, onCancel, onGo }) {
+  const inCreators = /^Shortlisted/i.test(review);
+  if (busy) return <td className="c-move"><span className="muted small" role="status">Saving…</span></td>;
+  if (confirm) {
+    const creator = confirm === 'creator';
+    return (
+      <td className="c-move">
+        <span className="move-q">
+          {creator ? `Add @${handle} to Creators?` : `Add @${handle} to Brands to scan?`}
+          <span className="hint">{creator
+            ? (review ? `Replaces "${review.length > 40 ? review.slice(0, 40) + '…' : review}". ` : '') + 'They join the outreach list as New.'
+            : inCreators ? 'They stay in Creators; delete them there if they are only a brand.' : 'Closed in Candidates as "Is a brand". Scanned in the next run.'}</span>
+        </span>
+        <span className="confirm"><button className="btn primary small-btn" onClick={() => onGo(confirm)}>Add</button><button className="link quiet" onClick={onCancel}>Cancel</button></span>
+      </td>
+    );
+  }
+  return (
+    <td className="c-move">
+      <span className="confirm">
+        {inCreators
+          ? <span className="muted small">In Creators</span>
+          : <button className="btn small-btn" onClick={() => onAsk('creator')} aria-label={`Add @${handle} to Creators`}>Creators</button>}
+        <button className="btn small-btn" onClick={() => onAsk('brand')} aria-label={`Add @${handle} to Brands`}>Brands</button>
+      </span>
+    </td>
+  );
+}
 
 function Links({ text }) {
   const parts = String(text).split(/\n+/).filter(Boolean);
@@ -82,7 +114,7 @@ function Cell({ sheet, header, value, editable, onSave, href }) {
   );
 }
 
-export default function Sheets({ api, notify, tab, cache, setCache }) {
+export default function Sheets({ api, notify, tab, cache, setCache, onMoved }) {
   const meta = TABS.find(t => t[0] === tab) || TABS[0];
   const name = SHEET_NAME[meta[0]];
   const data = cache[name];
@@ -93,6 +125,8 @@ export default function Sheets({ api, notify, tab, cache, setCache }) {
   const [limit, setLimit] = useState(PAGE);
   const [newRow, setNewRow] = useState({});
   const [confirmRow, setConfirmRow] = useState(null);
+  const [moveAsk, setMoveAsk] = useState(null);   // { row, kind } while a Candidates move waits for Add
+  const [moving, setMoving] = useState(null);     // row being saved
 
   const load = useCallback(async () => {
     setError(''); setLoading(true);
@@ -100,7 +134,7 @@ export default function Sheets({ api, notify, tab, cache, setCache }) {
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }, [api, name, setCache]);
-  useEffect(() => { setQ(''); setLimit(PAGE); setNewRow({}); setConfirmRow(null); if (!cache[name]) load(); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setQ(''); setLimit(PAGE); setNewRow({}); setConfirmRow(null); setMoveAsk(null); if (!cache[name]) load(); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cols = useMemo(() => {
     if (!data) return [];
@@ -138,6 +172,35 @@ export default function Sheets({ api, notify, tab, cache, setCache }) {
       setCache(c => ({ ...c, [name]: d })); setNewRow({});
       notify(`Added to ${name}`, 'good');
     } catch (e) { notify(e.message, 'bad'); }
+  };
+  const isCand = name === 'Candidates';
+  const hCol = data ? data.header.indexOf('Handle') : -1;
+  const pCol = data ? data.header.indexOf('Platform') : -1;
+  const rCol = data ? data.header.indexOf('Review') : -1;
+  const move = async (r, kind) => {
+    setMoveAsk(null); setMoving(r.row);
+    const handle = bare(r.v[hCol]), review = rCol >= 0 ? String(r.v[rCol] || '') : '';
+    const tiktok = /tiktok/i.test(r.v[pCol] || '');
+    try {
+      if (kind === 'creator') {
+        // read Creators fresh, so nobody is added twice
+        const cr = await api('uiSheet', 'Creators'), ch = cr.header.indexOf('Handle');
+        if (ch >= 0 && cr.rows.some(x => bare(x.v[ch]) === handle)) throw new Error(`@${handle} is already in Creators.`);
+        await api('uiDecide', r.row, r.v[data.key], 'shortlist', '', '');
+        notify(`@${handle} added to Creators`, 'good');
+      } else {
+        // a TikTok link makes it a TikTok brand; a bare handle is added as Instagram
+        const n = await api('uiAddBrands', tiktok ? `https://www.tiktok.com/@${handle}` : `@${handle}`);
+        // someone already in Creators keeps their Shortlisted mark
+        if (!/^Shortlisted/i.test(review)) await api('uiDecide', r.row, r.v[data.key], 'reject', 'Is a brand (added to Brands)', '');
+        notify(n ? `@${handle} added to Brands. It is scanned in the next run.` : `@${handle} was already in Brands.`, 'good');
+      }
+      const d = await api('uiSheet', name);
+      setCache(c => { const x = { ...c, [name]: d }; delete x.Creators; return x; });
+      if (onMoved) onMoved(kind);
+    } catch (e) {
+      notify(e.message, 'bad');
+    } finally { setMoving(null); }
   };
   const remove = async r => {
     setConfirmRow(null);
@@ -184,10 +247,15 @@ export default function Sheets({ api, notify, tab, cache, setCache }) {
             )}
             <div className="table-wrap sheet-table">
               <table>
-                <thead><tr>{cols.map(c => <th key={c.i} scope="col">{c.h}{data.edit.includes(c.i) && <span className="edit-dot" title="You can edit this column" aria-label="editable"> ✎</span>}</th>)}{data.del && <th scope="col"><span className="sr-only">Delete</span></th>}</tr></thead>
+                <thead><tr>{isCand && hCol >= 0 && <th scope="col">Add to</th>}{cols.map(c => <th key={c.i} scope="col">{c.h}{data.edit.includes(c.i) && <span className="edit-dot" title="You can edit this column" aria-label="editable"> ✎</span>}</th>)}{data.del && <th scope="col"><span className="sr-only">Delete</span></th>}</tr></thead>
                 <tbody>
                   {rows.slice(0, limit).map(r => (
                     <tr key={r.row}>
+                      {isCand && hCol >= 0 && (
+                        <MoveCell r={r} handle={bare(r.v[hCol])} review={rCol >= 0 ? String(r.v[rCol] || '') : ''}
+                          busy={moving === r.row} confirm={moveAsk && moveAsk.row === r.row ? moveAsk.kind : null}
+                          onAsk={kind => setMoveAsk({ row: r.row, kind })} onCancel={() => setMoveAsk(null)} onGo={kind => move(r, kind)} />
+                      )}
                       {cols.map(c => <Cell key={c.i} sheet={name} header={c.h} value={r.v[c.i]} editable={data.edit.includes(c.i)} onSave={v => save(r, c.i, v)} href={c.h === 'Handle' && profileCol >= 0 ? r.v[profileCol] : undefined} />)}
                       {data.del && (
                         <td className="c-del">
@@ -198,7 +266,7 @@ export default function Sheets({ api, notify, tab, cache, setCache }) {
                       )}
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={cols.length + 1} className="empty-note">{q ? 'No rows match this search.' : `${name} is empty.`}</td></tr>}
+                  {!rows.length && <tr><td colSpan={cols.length + 2} className="empty-note">{q ? 'No rows match this search.' : `${name} is empty.`}</td></tr>}
                 </tbody>
               </table>
             </div>

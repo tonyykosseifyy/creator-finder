@@ -27,3 +27,5 @@ The backend URL is in `src/api.js`. Hosting: Vercel, building from this repo on 
 ## Sheets page
 
 `#/sheets/<tab>` shows Creators, Candidates, Keywords, Seeds, Network and Run log straight from the Google Sheet. Columns the finder fills stay read-only; Creators outreach columns, Keywords and Seeds are editable, Keywords and Seeds rows can be added, and Keywords, Seeds and Network rows can be deleted (not while a run is in progress).
+
+Candidates rows have an **Add to** column: **Creators** adds the account to Creators (also for someone already marked not a fit, whose Review becomes Shortlisted; blocked if the handle is already in Creators), and **Brands** adds it to Brands to scan (a TikTok row as a TikTok brand) and closes the row as "Is a brand", unless it is already Shortlisted. Both ask for confirmation and use the existing `uiDecide` and `uiAddBrands` backend calls.

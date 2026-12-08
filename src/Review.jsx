@@ -96,7 +96,7 @@ function Detail({ c, smallMax, today, activeDays, onDecide, api, notify, isTikTo
   const decide = kind => {
     if (kind === 'shortlist') onDecide(c, 'shortlist', { message });
     // a brand goes to the Brands tab (checked and scanned like any brand) and leaves the queue as not a creator
-    else if (kind === 'brand') onDecide(c, 'brand', { reason: 'Is a brand (added to Brands)', brand: isTikTok ? `@${c.handle}` : (c.profileUrl || `@${c.handle}`) });
+    else if (kind === 'brand') onDecide(c, 'brand', { reason: 'Is a brand (added to Brands)', brand: isTikTok ? `https://www.tiktok.com/@${c.handle}` : `@${c.handle}` });
     else {
       if (alsoRequest && details.trim()) saveRequest(details.trim(), true);
       onDecide(c, 'reject', { reason: details.trim() ? `${reason}: ${details.trim()}` : reason });

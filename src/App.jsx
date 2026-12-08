@@ -207,7 +207,7 @@ export default function App() {
       <Boundary key={route}>
         {route === 'instagram' && <Review platform="Instagram" queue={queue} error={queueError} reload={loadQueue} decide={decide} api={api} notify={notify} />}
         {route === 'tiktok' && <Review platform="TikTok" queue={queue} error={queueError} reload={loadQueue} decide={decide} api={api} notify={notify} />}
-        {SHEET_TABS.includes(route) && <Sheets api={api} notify={notify} tab={route} cache={sheets} setCache={setSheets} />}
+        {SHEET_TABS.includes(route) && <Sheets api={api} notify={notify} tab={route} cache={sheets} setCache={setSheets} onMoved={kind => { loadQueue(); if (kind === 'brand') setBrands(null); }} />}
         {route === 'brands' && <Brands api={api} notify={notify} rows={brands} setRows={setBrands} />}
         {route === 'control' && <Control api={api} notify={notify} data={control} setData={setControl} run={run} onRun={takeRun} onRunError={checkRun} />}
       </Boundary>
