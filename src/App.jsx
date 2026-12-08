@@ -128,7 +128,11 @@ export default function App() {
   // If the tab closes first, the browser still sends it (sendBeacon).
   const send = useCallback(async (d) => {
     pending.current.delete(d.row);
-    try { await api('uiDecide', d.row, d.handle, d.kind, d.reason || '', d.message || ''); }
+    try {
+      // a brand is added to Brands first, then closed in Candidates as not a creator
+      if (d.kind === 'brand') { await api('uiAddBrands', d.brand); setBrands(null); }
+      await api('uiDecide', d.row, d.handle, d.kind === 'brand' ? 'reject' : d.kind, d.reason || '', d.message || '');
+    }
     catch (e) {
       setQueue(q => (q ? { ...q, items: [d.item, ...q.items], reviewed: Math.max(0, (q.reviewed || 1) - 1) } : q));
       notify(`@${d.handle} was not saved: ${e.message}`, 'bad');
@@ -136,11 +140,11 @@ export default function App() {
   }, [api, notify]);
 
   const decide = useCallback((item, kind, extra = {}) => {
-    const d = { row: item.row, handle: item.handle, kind, reason: extra.reason, message: extra.message, item };
+    const d = { row: item.row, handle: item.handle, kind, reason: extra.reason, message: extra.message, brand: extra.brand, item };
     setQueue(q => ({ ...q, items: q.items.filter(c => c.row !== item.row), reviewed: (q.reviewed || 0) + 1 }));
     d.timer = setTimeout(() => send(d), UNDO_MS);
     pending.current.set(item.row, d);
-    notify(kind === 'shortlist' ? `@${item.handle} added to Creators` : `@${item.handle} marked not a fit`, 'good', {
+    notify(kind === 'shortlist' ? `@${item.handle} added to Creators` : kind === 'brand' ? `@${item.handle} saved to Brands` : `@${item.handle} marked not a fit`, 'good', {
       label: 'Undo',
       run: () => {
         const p = pending.current.get(item.row);
@@ -157,7 +161,8 @@ export default function App() {
     const flush = () => {
       for (const d of pending.current.values()) {
         clearTimeout(d.timer);
-        navigator.sendBeacon(EXEC_URL, JSON.stringify({ k: key, fn: 'uiDecide', args: [d.row, d.handle, d.kind, d.reason || '', d.message || ''] }));
+        if (d.kind === 'brand') navigator.sendBeacon(EXEC_URL, JSON.stringify({ k: key, fn: 'uiAddBrands', args: [d.brand] }));
+        navigator.sendBeacon(EXEC_URL, JSON.stringify({ k: key, fn: 'uiDecide', args: [d.row, d.handle, d.kind === 'brand' ? 'reject' : d.kind, d.reason || '', d.message || ''] }));
       }
       pending.current.clear();
     };

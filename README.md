@@ -3,7 +3,7 @@
 The team's review app for the creator finder. It is a static React site (Vite). All data lives in the
 Google Sheet, and the Google Apps Script web app is the backend: every screen calls it with a plain POST.
 
-- **Instagram** and **TikTok**: the creators waiting in Candidates, one page per platform, with waiting counts in the menu. Shortlist (adds them to Creators) or mark not a fit; every decision can be undone for 6 seconds.
+- **Instagram** and **TikTok**: the creators waiting in Candidates, one page per platform, with waiting counts in the menu. Shortlist (adds them to Creators), mark not a fit, or, from the Shortlist panel, mark an account that turned out to be a brand with "It's a brand" (adds it to Brands and closes it in Candidates as "Is a brand"); every decision can be undone for 6 seconds.
   Keys: J / K to move, S to shortlist, X for not a fit.
 - **Brands**: brands creators work with; local ones are scanned automatically.
 - **Control**: daily run switch, seeds, settings, Apify spend and the run log.

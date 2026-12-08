@@ -95,6 +95,8 @@ function Detail({ c, smallMax, today, activeDays, onDecide, api, notify, isTikTo
   };
   const decide = kind => {
     if (kind === 'shortlist') onDecide(c, 'shortlist', { message });
+    // a brand goes to the Brands tab (checked and scanned like any brand) and leaves the queue as not a creator
+    else if (kind === 'brand') onDecide(c, 'brand', { reason: 'Is a brand (added to Brands)', brand: isTikTok ? `@${c.handle}` : (c.profileUrl || `@${c.handle}`) });
     else {
       if (alsoRequest && details.trim()) saveRequest(details.trim(), true);
       onDecide(c, 'reject', { reason: details.trim() ? `${reason}: ${details.trim()}` : reason });
@@ -183,7 +185,9 @@ function Detail({ c, smallMax, today, activeDays, onDecide, api, notify, isTikTo
             <div className="decide-actions">
               <button className="btn" onClick={draft} disabled={!!busy}>{busy === 'draft' ? 'Drafting…' : message ? 'Draft again' : 'Draft with Gemini'}</button>
               <button className="btn primary" onClick={() => decide('shortlist')} disabled={busy === 'draft'}>Add to Creators</button>
+              <button className="btn" onClick={() => decide('brand')} disabled={busy === 'draft'}>It's a brand</button>
             </div>
+            <p className="hint">It's a brand: saves @{c.handle} in Brands instead of Creators, and takes it out of this queue.</p>
           </div>
         )}
         {mode === 'nofit' && (
